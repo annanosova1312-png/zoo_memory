@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZOO Memory</title>
+  <style>
+    :root {
+      --primary: #ff6b6b;
+      --secondary: #ffcd3c;
+      --accent: #4ecdc4;
+      --bg-light: rgba(255, 255, 255, 0.92);
+      --card-back: #ffeaa7;
+      --card-front: #74b9ff;
+      --text-dark: #2d3436;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0.75rem;
+      min-height: 100vh;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-image: url("fon1.jpeg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .game-wrapper {
+      width: 100%;
+      max-width: 900px;
+      background: var(--bg-light);
+      border-radius: 1.75rem;
+      padding: 1rem 1.25rem 1.5rem;
+      box-shadow: 0 12px 25px rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(6px);
+      border: 3px solid rgba(255, 255, 255, 0.9);
+    }
+
+    @media (min-width: 768px) {
+      .game-wrapper {
+        padding: 1.5rem 2rem 2rem;
+      }
+    }
+
+    .title {
+      text-align: center;
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      margin: 0 0 0.25rem;
+      color: var(--text-dark);
+      text-shadow: 0 3px 0 rgba(0, 0, 0, 0.12);
+      letter-spacing: 0.06em;
+    }
+
+    .subtitle {
+      text-align: center;
+      margin: 0 0 1rem;
+      font-size: 0.95rem;
+      color: #636e72;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .counter {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text-dark);
+      background: rgba(255, 255, 255, 0.85);
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      border: 2px solid rgba(0, 0, 0, 0.06);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    .counter span {
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      min-width: 2.3rem;
+      text-align: center;
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 0.9rem;
+      margin: 0.75rem 0 0;
+      color: #636e72;
+    }
+
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+
+    @media (min-width: 650px) {
+      .memory-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.8rem;
+      }
+    }
+
+    .card {
+      position: relative;
+      width: 100%;
+      padding-top: 100%;
+      perspective: 900px;
+      border-radius: 1rem;
+    }
+
+    .card-inner {
+      position: absolute;
+      inset: 0;
+      border-radius: 1rem;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.25, 0.8, 0.25, 1);
+      cursor: pointer;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 1rem;
+      border: 3px solid #fff;
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .card-front {
+      background: radial-gradient(circle at top, #a29bfe, var(--card-front));
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      color: #fff;
+      font-weight: 700;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+      font-size: clamp(1.4rem, 4vw, 1.8rem);
+    }
+
+    .card-front span {
+      display: inline-block;
+      font-size: 1.4rem;
+    }
+
+    .card-front .question-mark {
+      font-size: 2.2rem;
+      animation: bounce 1.2s infinite;
+    }
+
+    .card-back {
+      background: radial-gradient(circle at top, #ffeaa7, var(--card-back));
+      transform: rotateY(180deg);
+      padding: 0.35rem;
+    }
+
+    .card-back img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      border-radius: 0.8rem;
+      border: 3px dashed #fd79a8;
+      background: rgba(255, 255, 255, 0.9);
+      animation: pop-in 0.4s ease;
+    }
+
+    .card.matched .card-inner {
+      animation: pulse 0.6s ease;
+    }
+
+    .card.disabled .card-inner {
+      cursor: default;
+    }
+
+    .overlay,
+    .win-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(255, 255, 255, 0.96), rgba(0, 0, 0, 0.45));
+      z-index: 20;
+      padding: 1rem;
+    }
+
+    .overlay.hidden,
+    .win-overlay.hidden {
+      display: none;
+    }
+
+    .overlay-content {
+      max-width: 480px;
+      width: 100%;
+      background: linear-gradient(145deg, #ffeaa7, #fab1a0);
+      border-radius: 1.75rem;
+      padding: 1rem 1.2rem 1.3rem;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      border: 4px solid #fff;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @media (min-width: 600px) {
+      .overlay-content {
+        padding: 1.3rem 1.6rem 1.5rem;
+      }
+    }
+
+    .overlay-title {
+      font-size: clamp(1.4rem, 4vw, 1.9rem);
+      margin-bottom: 0.6rem;
+      color: var(--text-dark);
+    }
+
+    .overlay-image-wrap {
+      max-width: 260px;
+      margin: 0.25rem auto 0.55rem;
+      padding: 0.4rem;
+      border-radius: 1.4rem;
+      background: rgba(255, 255, 255, 0.9);
+      border: 4px dashed #fd79a8;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    .overlay-image-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 1rem;
+    }
+
+    .overlay-text {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 0.25rem;
+    }
+
+    .overlay-subtext {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #d63031;
+    }
+
+    .stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .star {
+      position: absolute;
+      font-size: 1.6rem;
+      animation: float-star 2.4s ease-in-out infinite;
+      opacity: 0.8;
+    }
+
+    .star:nth-child(1) { top: 6%; left: 12%; animation-delay: 0s; }
+    .star:nth-child(2) { top: 10%; right: 10%; animation-delay: 0.3s; }
+    .star:nth-child(3) { bottom: 6%; left: 18%; animation-delay: 0.6s; }
+    .star:nth-child(4) { bottom: 8%; right: 15%; animation-delay: 0.9s; }
+
+    .win-box {
+      position: relative;
+      max-width: 520px;
+      width: 100%;
+      background: radial-gradient(circle at top, #ffeaa7, #ff7675);
+      border-radius: 1.9rem;
+      padding: 1.4rem 1.4rem 1.6rem;
+      text-align: center;
+      color: var(--text-dark);
+      border: 4px solid #fff;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    .win-title {
+      font-size: clamp(1.7rem, 4.5vw, 2.2rem);
+      margin-bottom: 0.35rem;
+    }
+
+    .win-subtitle {
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .fireworks {
+      position: absolute;
+      inset: -40px;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .firework {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: transparent;
+      box-shadow: 0 0 0 0 #ffeaa7;
+      animation: explode 1.6s ease-out infinite;
+    }
+
+    .firework.f1 { top: 60%; left: 12%; animation-delay: 0s; }
+    .firework.f2 { top: 22%; right: 15%; animation-delay: 0.2s; }
+    .firework.f3 { bottom: 16%; left: 35%; animation-delay: 0.4s; }
+    .firework.f4 { top: 26%; left: 50%; animation-delay: 0.6s; }
+    .firework.f5 { bottom: 22%; right: 20%; animation-delay: 0.8s; }
+
+    .btn-primary {
+      border: none;
+      outline: none;
+      padding: 0.6rem 1.4rem;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+      transform: translateY(0);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @keyframes bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes pop-in {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes float-star {
+      0%, 100% { transform: translateY(0); opacity: 0.8; }
+      50% { transform: translateY(-8px); opacity: 1; }
+    }
+
+    @keyframes explode {
+      0% {
+        box-shadow:
+          0 0 0 0 rgba(255, 107, 107, 1),
+          0 0 0 0 rgba(255, 205, 60, 1),
+          0 0 0 0 rgba(78, 205, 196, 1),
+          0 0 0 0 rgba(253, 121, 168, 1);
+        opacity: 1;
+      }
+      70% {
+        box-shadow:
+          -40px -30px 0 2px rgba(255, 107, 107, 1),
+          35px -35px 0 2px rgba(255, 205, 60, 1),
+          -35px 30px 0 2px rgba(78, 205, 196, 1),
+          30px 35px 0 2px rgba(253, 121, 168, 1);
+        opacity: 1;
+      }
+      100% {
+        box-shadow:
+          -60px -50px 0 0 rgba(255, 107, 107, 0),
+          55px -55px 0 0 rgba(255, 205, 60, 0),
+          -55px 50px 0 0 rgba(78, 205, 196, 0),
+          50px 55px 0 0 rgba(253, 121, 168, 0);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper" aria-label="ZOO Memory Spiel">
+    <h1 class="title">ZOO Memory</h1>
+    <p class="subtitle">Tippe auf die Karten und finde die Tier-Paare!</p>
+
+    <div class="info-row">
+      <div class="counter">
+        Gefundene Paare:
+        <span id="pairs-counter">0/6</span>
+      </div>
+    </div>
+
+    <div id="memory-grid" class="memory-grid" aria-live="polite"></div>
+
+    <p class="hint">Wenn du ein Paar findest, hörst du: <strong>Wer ist das?</strong> – und dann die Antwort auf Deutsch.</p>
+  </div>
+
+  <!-- Overlay: Wer ist das? / Das ist ... -->
+  <div id="question-overlay" class="overlay hidden" role="dialog" aria-modal="true">
+    <div class="overlay-content">
+      <div class="stars" aria-hidden="true">
+        <span class="star">⭐</span>
+        <span class="star">🌟</span>
+        <span class="star">⭐</span>
+        <span class="star">🌟</span>
+      </div>
+      <h2 id="overlay-title" class="overlay-title">Wer ist das?</h2>
+      <div class="overlay-image-wrap">
+        <img id="overlay-image" src="" alt="Tierbild" />
+      </div>
+      <p id="overlay-text" class="overlay-text">Wer ist das?</p>
+      <p id="overlay-subtext" class="overlay-subtext"></p>
+    </div>
+  </div>
+
+  <!-- Win Overlay with fireworks -->
+  <div id="win-overlay" class="win-overlay hidden" role="dialog" aria-modal="true">
+    <div class="win-box">
+      <div class="fireworks" aria-hidden="true">
+        <div class="firework f1"></div>
+        <div class="firework f2"></div>
+        <div class="firework f3"></div>
+        <div class="firework f4"></div>
+        <div class="firework f5"></div>
+      </div>
+      <h2 class="win-title">Bravo! 🎉</h2>
+      <p class="win-subtitle">Du hast alle Tier-Paare gefunden!</p>
+      <button id="btn-restart" class="btn-primary">Neu starten</button>
+    </div>
+  </div>
+
+  <!-- Audio Elements -->
+  <audio id="audio-question" src="wer_ist_das.wav" preload="auto"></audio>
+  <audio id="audio-zebra" src="zebra.wav" preload="auto"></audio>
+  <audio id="audio-kaenguru" src="kaenguru.wav" preload="auto"></audio>
+  <audio id="audio-robe" src="robe.wav" preload="auto"></audio>
+  <audio id="audio-schildkroete" src="schildkroete.wav" preload="auto"></audio>
+  <audio id="audio-papagei" src="papagei.wav" preload="auto"></audio>
+  <audio id="audio-affe" src="affe.wav" preload="auto"></audio>
+
+  <span class="sr-only" aria-live="polite" id="status-msg"></span>
+
+  <script>
+    const animals = [
+      {
+        id: "zebra",
+        label: "das Zebra",
+        image: "zebra.jpeg",
+        audioId: "audio-zebra",
+      },
+      {
+        id: "kaenguru",
+        label: "das Känguru",
+        image: "kaenguru.jpeg",
+        audioId: "audio-kaenguru",
+      },
+      {
+        id: "robe",
+        label: "die Robbe",
+        image: "robe.jpeg",
+        audioId: "audio-robe",
+      },
+      {
+        id: "schildkroete",
+        label: "die Schildkröte",
+        image: "schildkroete.jpeg",
+        audioId: "audio-schildkroete",
+      },
+      {
+        id: "papagei",
+        label: "der Papagei",
+        image: "papagei.jpeg",
+        audioId: "audio-papagei",
+      },
+      {
+        id: "affe",
+        label: "der Affe",
+        image: "affe.jpeg",
+        audioId: "audio-affe",
+      },
+    ];
+
+    const gridEl = document.getElementById("memory-grid");
+    const counterEl = document.getElementById("pairs-counter");
+    const statusMsgEl = document.getElementById("status-msg");
+
+    const questionOverlay = document.getElementById("question-overlay");
+    const overlayImage = document.getElementById("overlay-image");
+    const overlayText = document.getElementById("overlay-text");
+    const overlaySubtext = document.getElementById("overlay-subtext");
+    const overlayTitle = document.getElementById("overlay-title");
+
+    const winOverlay = document.getElementById("win-overlay");
+    const restartBtn = document.getElementById("btn-restart");
+
+    const questionAudio = document.getElementById("audio-question");
+
+    let firstCard = null;
+    let secondCard = null;
+    let lockBoard = false;
+    let matchedPairs = 0;
+    const totalPairs = animals.length;
+
+    function updateCounter() {
+      counterEl.textContent = `${matchedPairs}/${totalPairs}`;
+    }
+
+    function setStatus(message) {
+      statusMsgEl.textContent = message;
+    }
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    function createCard(animal) {
+      const card = document.createElement("button");
+      card.className = "card";
+      card.type = "button";
+      card.dataset.id = animal.id;
+      card.setAttribute("aria-label", "Karte umdrehen");
+
+      const inner = document.createElement("div");
+      inner.className = "card-inner";
+
+      const front = document.createElement("div");
+      front.className = "card-face card-front";
+      front.innerHTML = `<span class="question-mark">?</span>`;
+
+      const back = document.createElement("div");
+      back.className = "card-face card-back";
+
+      const img = document.createElement("img");
+      img.src = animal.image;
+      img.alt = animal.label;
+
+      back.appendChild(img);
+      inner.appendChild(front);
+      inner.appendChild(back);
+      card.appendChild(inner);
+
+      card.addEventListener("click", () => onCardClick(card));
+      return card;
+    }
+
+    function buildGrid() {
+      gridEl.innerHTML = "";
+      const cardData = [];
+      animals.forEach(animal => {
+        cardData.push({ ...animal });
+        cardData.push({ ...animal });
+      });
+
+      shuffle(cardData);
+
+      cardData.forEach(animal => {
+        const card = createCard(animal);
+        gridEl.appendChild(card);
+      });
+    }
+
+    function resetBoardState() {
+      firstCard = null;
+      secondCard = null;
+      lockBoard = false;
+    }
+
+    function onCardClick(card) {
+      if (lockBoard) return;
+      if (card === firstCard) return;
+      if (card.classList.contains("matched")) return;
+
+      card.classList.add("flipped");
+
+      if (!firstCard) {
+        firstCard = card;
+        return;
+      }
+
+      secondCard = card;
+      checkForMatch();
+    }
+
+    function checkForMatch() {
+      const isMatch = firstCard.dataset.id === secondCard.dataset.id;
+      if (isMatch) {
+        handleMatch();
+      } else {
+        unflipCards();
+      }
+    }
+
+    function unflipCards() {
+      lockBoard = true;
+      setTimeout(() => {
+        firstCard.classList.remove("flipped");
+        secondCard.classList.remove("flipped");
+        resetBoardState();
+      }, 700);
+    }
+
+    function handleMatch() {
+      lockBoard = true;
+      firstCard.classList.add("matched", "disabled");
+      secondCard.classList.add("matched", "disabled");
+
+      matchedPairs++;
+      updateCounter();
+
+      const animalId = firstCard.dataset.id;
+      const animal = animals.find(a => a.id === animalId);
+      if (animal) {
+        showQuestionForAnimal(animal);
+      } else {
+        resetBoardState();
+      }
+    }
+
+    function stopAllAudio() {
+      const audios = document.querySelectorAll("audio");
+      audios.forEach(a => {
+        a.pause();
+        a.currentTime = 0;
+      });
+    }
+
+    function showQuestionForAnimal(animal) {
+      stopAllAudio();
+
+      overlayTitle.textContent = "Wer ist das?";
+      overlayText.textContent = "Wer ist das?";
+      overlaySubtext.textContent = "";
+      overlayImage.src = animal.image;
+      overlayImage.alt = animal.label;
+
+      questionOverlay.classList.remove("hidden");
+
+      setStatus("Wer ist das?");
+
+      questionAudio.currentTime = 0;
+      questionAudio.play().catch(() => {});
+
+      setTimeout(() => {
+        overlayText.textContent = `Das ist ${animal.label}.`;
+        overlaySubtext.textContent = "";
+        setStatus(`Das ist ${animal.label}.`);
+
+        const answerAudio = document.getElementById(animal.audioId);
+        if (answerAudio) {
+          answerAudio.currentTime = 0;
+          answerAudio.play().catch(() => {});
+        }
+
+        const hideDelay = 2600;
+        setTimeout(() => {
+          questionOverlay.classList.add("hidden");
+          if (matchedPairs === totalPairs) {
+            showWinOverlay();
+          } else {
+            resetBoardState();
+          }
+        }, hideDelay);
+      }, 3000);
+    }
+
+    function showWinOverlay() {
+      setStatus("Alle Paare gefunden!");
+      winOverlay.classList.remove("hidden");
+    }
+
+    function restartGame() {
+      stopAllAudio();
+      matchedPairs = 0;
+      updateCounter();
+      resetBoardState();
+      winOverlay.classList.add("hidden");
+      questionOverlay.classList.add("hidden");
+      buildGrid();
+      setStatus("Neues Spiel gestartet.");
+    }
+
+    restartBtn.addEventListener("click", restartGame);
+
+    buildGrid();
+    updateCounter();
+  </script>
+</body>
+</html>
